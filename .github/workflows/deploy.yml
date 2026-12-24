@@ -1,38 +1,89 @@
-name: Deploy Employee Management
+name: Continuous Deployment
 
 on:
-  push:
-    branches:
-      - main
+  workflow_run:
+    workflows:
+      - Continuous Integration
+    types:
+      - completed
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-southeast-2
+  APPLICATION_NAME: employee-management
+  DEPLOYMENT_GROUP: employee-management-dg
+  S3_BUCKET: employee-management-deployments-pugazhendhi
 
 jobs:
   deploy:
+    name: Deploy to Production
+
+    if: >
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main'
+
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
+      - name: Checkout Repository
+        uses: actions/checkout@v5
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
 
-      - name: Install dependencies
+      - name: Install Dependencies
         run: npm ci
 
-      - name: Lint
-        run: npx nx lint api
+      - name: Build Application
+        run: |
+          npx nx build api
+          npx nx prune-lockfile api
+          npx nx copy-workspace-modules api
 
-      - name: Test
-        run: npx nx test api
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
 
-      - name: Build
-        run: npx nx build api
+      - name: Create Deployment Directory
+        run: |
+          rm -rf deploy
 
-      - name: Prune lockfile
-        run: npx nx prune-lockfile api
+          mkdir -p deploy
+          mkdir -p deploy/api
+          mkdir -p deploy/scripts
+          mkdir -p deploy/deployment
 
-      - name: Copy workspace modules
-        run: npx nx copy-workspace-modules api
+          cp appspec.yml deploy/
+          cp -R api/dist deploy/api/
+          cp -R scripts/. deploy/scripts/
+          cp deployment/employee-management.service deploy/deployment/
+
+      - name: Create Deployment Archive
+        run: |
+          cd deploy
+          zip -r employee-management-${{ github.sha }}.zip .
+
+      - name: Upload Deployment Bundle
+        run: |
+          aws s3 cp \
+            deploy/employee-management-${{ github.sha }}.zip \
+            s3://${{ env.S3_BUCKET }}/employee-management-${{ github.sha }}.zip
+
+      - name: Create CodeDeploy Deployment
+        run: |
+          aws deploy create-deployment \
+            --application-name "${{ env.APPLICATION_NAME }}" \
+            --deployment-group-name "${{ env.DEPLOYMENT_GROUP }}" \
+            --s3-location bucket=${{ env.S3_BUCKET }},bundleType=zip,key=employee-management-${{ github.sha }}.zip

@@ -1,21 +1,29 @@
 #!/bin/bash
 
-set -euo pipefail
-
-echo "===== AfterInstall Started ====="
+set -Eeuo pipefail
 
 APP_DIR="/opt/employee-management"
+SERVICE_FILE="/etc/systemd/system/employee-management.service"
 
-echo "Changing ownership..."
-sudo chown -R ec2-user:ec2-user "$APP_DIR"
+echo "Setting ownership..."
 
-echo "Creating runtime directories..."
+sudo chown -R ec2-user:ec2-user "${APP_DIR}"
 
-mkdir -p "$APP_DIR/logs"
-mkdir -p "$APP_DIR/tmp"
+echo "Setting file permissions..."
 
-echo "Setting permissions..."
+find "${APP_DIR}" -type d -exec chmod 755 {} \;
+find "${APP_DIR}" -type f -exec chmod 644 {} \;
 
-chmod -R 755 "$APP_DIR"
+echo "Setting executable permissions..."
 
-echo "AfterInstall Completed Successfully."
+chmod +x "${APP_DIR}/main.js"
+
+echo "Installing systemd service..."
+
+chmod 644 "${SERVICE_FILE}"
+
+echo "Reloading systemd..."
+
+systemctl daemon-reload
+
+echo "AfterInstall completed successfully."

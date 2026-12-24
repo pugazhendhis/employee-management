@@ -1,13 +1,12 @@
 version: 0.0
-
 os: linux
 
 files:
-  - source: /
+  - source: /api/dist
     destination: /opt/employee-management
     overwrite: true
 
-  - source: deployment/employee-management.service
+  - source: /deployment/employee-management.service
     destination: /etc/systemd/system
     overwrite: true
 
@@ -28,15 +27,15 @@ hooks:
 
   AfterInstall:
     - location: scripts/after-install.sh
-      timeout: 900
-      runas: ec2-user
+      timeout: 300
+      runas: root
 
   ApplicationStart:
     - location: scripts/application-start.sh
       timeout: 300
-      runas: ec2-user
+      runas: root
 
   ValidateService:
     - location: scripts/validate-service.sh
       timeout: 300
-      runas: ec2-user
+      runas: root

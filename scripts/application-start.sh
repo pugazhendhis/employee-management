@@ -1,16 +1,19 @@
 #!/bin/bash
 
-set -euo pipefail
+set -Eeuo pipefail
 
-echo "===== ApplicationStart Started ====="
+SERVICE_NAME="employee-management"
 
-echo "Reloading systemd..."
+echo "Enabling ${SERVICE_NAME} service..."
 
-sudo systemctl daemon-reload
+systemctl enable "${SERVICE_NAME}"
 
-echo "Starting employee-management service..."
+echo "Restarting ${SERVICE_NAME} service..."
 
-sudo systemctl enable employee-management
-sudo systemctl restart employee-management
+systemctl restart "${SERVICE_NAME}"
 
-echo "ApplicationStart Completed Successfully."
+echo "Waiting for application startup..."
+
+sleep 5
+
+echo "ApplicationStart completed successfully."

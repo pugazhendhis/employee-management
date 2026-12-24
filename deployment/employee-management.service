@@ -1,6 +1,8 @@
 [Unit]
 Description=Employee Management API
-After=network.target
+Documentation=https://github.com/<YOUR_GITHUB_USERNAME>/<YOUR_REPOSITORY>
+After=network-online.target
+Wants=network-online.target
 
 [Service]
 Type=simple
@@ -10,15 +12,22 @@ Group=ec2-user
 
 WorkingDirectory=/opt/employee-management
 
-ExecStart=/usr/bin/node /opt/employee-management/dist/api/main.js
+Environment=NODE_ENV=production
+EnvironmentFile=-/opt/employee-management/.env
+
+ExecStart=/usr/bin/node /opt/employee-management/main.js
 
 Restart=always
 RestartSec=5
-
-Environment=NODE_ENV=production
+StartLimitIntervalSec=60
+StartLimitBurst=3
 
 StandardOutput=journal
 StandardError=journal
+
+SyslogIdentifier=employee-management
+
+NoNewPrivileges=true
 
 [Install]
 WantedBy=multi-user.target
