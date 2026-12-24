@@ -1,0 +1,38 @@
+name: Deploy Employee Management
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npx nx lint api
+
+      - name: Test
+        run: npx nx test api
+
+      - name: Build
+        run: npx nx build api
+
+      - name: Prune lockfile
+        run: npx nx prune-lockfile api
+
+      - name: Copy workspace modules
+        run: npx nx copy-workspace-modules api
